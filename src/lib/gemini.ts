@@ -709,3 +709,126 @@ Make it comprehensive, practical, and similar to roadmap.sh in structure. Includ
   }
 }
 
+export interface StudyTask {
+  id: string;
+  name: string;
+  deadline: string; // ISO date string
+  estimatedHours: number;
+  priority: 'high' | 'medium' | 'low';
+}
+
+export interface ScheduledTask {
+  task: string;
+  duration: string;
+  durationHours: number;
+  priority: 'high' | 'medium' | 'low' | 'buffer';
+}
+
+export interface DaySchedule {
+  date: string; // ISO date string (YYYY-MM-DD)
+  tasks: ScheduledTask[];
+}
+
+export interface ScheduleGenerationInput {
+  tasks: StudyTask[];
+  maxHoursPerDay?: number;
+}
+
+/**
+ * Generate an AI-optimized study schedule using Gemini
+ */
+export async function generateAISchedule(input: ScheduleGenerationInput): Promise<{ schedule: DaySchedule[]; warnings: string[] }> {
+  try {
+    const maxHours = input.maxHoursPerDay || 3;
+    const today = new Date().toISOString().split('T')[0];
+    
+    // Validate tasks
+    const validTasks = input.tasks.filter(task => {
+      const deadline = new Date(task.deadline);
+      const now = new Date();
+      return !isNaN(deadline.getTime()) && deadline >= now && task.estimatedHours > 0;
+    });
+
+    if (validTasks.length === 0) {
+      return { schedule: [], warnings: ['No valid tasks with future deadlines found.'] };
+    }
+
+    // Check for impossible deadlines
+    const warnings: string[] = [];
+    validTasks.forEach(task => {
+      const deadline = new Date(task.deadline);
+      const now = new Date();
+      const daysUntilDeadline = Math.ceil((deadline.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+      const requiredDays = Math.ceil(task.estimatedHours / maxHours);
+      
+      if (daysUntilDeadline < requiredDays) {
+        warnings.push(`${task.name}: ${daysUntilDeadline} days available but ${requiredDays.toFixed(1)} days needed at ${maxHours} hrs/day.`);
+      }
+    });
+
+    // Build task summary for Gemini
+    const taskSummary = validTasks.map((task, index) => {
+      const deadline = new Date(task.deadline);
+      const now = new Date();
+      const daysUntilDeadline = Math.ceil((deadline.getTime() - now.getTime()) / (1000 * 60 * 60 * 24));
+      
+      return `${index + 1}. "${task.name}" - ${task.estimatedHours} hours, priority: ${task.priority}, deadline: ${task.deadline} (${daysUntilDeadline} days from today)`;
+    }).join('\n');
+
+    const prompt = `You are an AI study planner. Create a realistic, deadline-aware study schedule.
+
+Tasks to schedule:
+${taskSummary}
+
+Constraints:
+- Maximum ${maxHours} hours per day (can go up to ${maxHours + 1} hours for urgent high-priority tasks)
+- Earlier deadlines should be scheduled first
+- Respect priority: High > Medium > Low
+- Distribute work evenly across available days before each deadline
+- Do not schedule work on days after a task's deadline
+- Today is ${today}
+
+Return ONLY valid JSON in this exact format:
+{
+  "schedule": [
+    {
+      "date": "YYYY-MM-DD",
+      "tasks": [
+        {
+          "task": "Task name",
+          "durationHours": 1.5,
+          "priority": "high|medium|low"
+        }
+      ]
+    }
+  ]
+}
+
+Rules:
+- Each day's total hours should not exceed ${maxHours} hours (unless urgent)
+- Split large tasks across multiple days if needed
+- Ensure all estimated hours are distributed before deadlines
+- Format durationHours as a number (e.g., 1.5, 2, 0.5)`;
+
+    const text = await generateText(prompt);
+    const result = parseJsonResponse<{ schedule: DaySchedule[] }>(text);
+
+    // Normalize and validate the schedule
+    const normalizedSchedule: DaySchedule[] = (result.schedule || []).map(day => ({
+      date: day.date,
+      tasks: day.tasks.map(task => ({
+        task: task.task,
+        duration: `${task.durationHours % 1 === 0 ? task.durationHours : task.durationHours.toFixed(1)} hrs`,
+        durationHours: Number(task.durationHours) || 0,
+        priority: (['high', 'medium', 'low', 'buffer'].includes(task.priority) ? task.priority : 'medium') as 'high' | 'medium' | 'low' | 'buffer',
+      })),
+    })).filter(day => day.tasks.length > 0);
+
+    return { schedule: normalizedSchedule, warnings };
+  } catch (error) {
+    console.error('Error generating AI schedule:', error);
+    // Fallback to basic scheduling algorithm
+    throw new Error('Failed to generate AI-optimized schedule. Using fallback algorithm.');
+  }
+}
+

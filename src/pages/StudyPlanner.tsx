@@ -10,6 +10,7 @@ import StudyPlannerForm from '@/components/StudyPlannerForm';
 import ScheduleList from '@/components/ScheduleList';
 import ScheduleCalendar from '@/components/ScheduleCalendar';
 import { generateSchedule } from '@/utils/generateSchedule';
+import { generateAISchedule, type StudyTask, type DaySchedule } from '@/lib/gemini';
 import ClassroomAssignmentsPanel from '@/components/ClassroomAssignmentsPanel';
 import useGoogleClassroom from '@/hooks/useGoogleClassroom';
 import type { ClassroomAssignment } from '@/types/classroom';
@@ -94,12 +95,19 @@ const assignmentToPrefill = (assignment: ClassroomAssignment) => {
   };
 };
 
+const STORAGE_KEYS = {
+  tasks: 'edura-study-planner-tasks',
+  schedule: 'edura-study-planner-schedule',
+};
+
 const StudyPlanner = () => {
   const [tasks, setTasks] = useState([]);
   const [schedule, setSchedule] = useState([]);
   const [selectedDate, setSelectedDate] = useState('');
   const [selectedTasks, setSelectedTasks] = useState([]);
   const [prefillTask, setPrefillTask] = useState(null);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const [scheduleWarnings, setScheduleWarnings] = useState<string[]>([]);
   const { toast } = useToast();
   const {
     assignments: classroomAssignments,
@@ -111,11 +119,70 @@ const StudyPlanner = () => {
     connectAndSync,
   } = useGoogleClassroom();
 
+  // Load saved tasks and schedule from localStorage
   useEffect(() => {
-    // Clear tasks and schedule on component mount
-    setTasks([]);
-    setSchedule([]);
-  }, []);
+    let mounted = true;
+    
+    const loadSavedData = async () => {
+      try {
+        const savedTasks = localStorage.getItem(STORAGE_KEYS.tasks);
+        const savedSchedule = localStorage.getItem(STORAGE_KEYS.schedule);
+        
+        if (savedTasks && mounted) {
+          const parsedTasks = JSON.parse(savedTasks);
+          setTasks(parsedTasks);
+          
+          // If schedule exists, load it; otherwise auto-generate if tasks exist
+          if (savedSchedule) {
+            const parsedSchedule = JSON.parse(savedSchedule);
+            if (mounted) {
+              setSchedule(parsedSchedule);
+              if (parsedSchedule.length > 0) {
+                const firstDay = parsedSchedule[0];
+                setSelectedDate(firstDay.date || '');
+                setSelectedTasks(firstDay.tasks || []);
+              }
+            }
+          } else if (parsedTasks.length > 0 && mounted) {
+            // Auto-generate schedule on mount if tasks exist but no schedule
+            // Use a small delay to ensure handleGenerateSchedule is ready
+            setTimeout(() => {
+              if (mounted) {
+                handleGenerateSchedule(parsedTasks, true);
+              }
+            }, 100);
+          }
+        }
+      } catch (error) {
+        console.error('Error loading saved planner data:', error);
+      }
+    };
+    
+    loadSavedData();
+    
+    return () => {
+      mounted = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Only run on mount
+
+  // Save tasks to localStorage whenever they change
+  useEffect(() => {
+    if (tasks.length > 0) {
+      localStorage.setItem(STORAGE_KEYS.tasks, JSON.stringify(tasks));
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.tasks);
+    }
+  }, [tasks]);
+
+  // Save schedule to localStorage whenever it changes
+  useEffect(() => {
+    if (schedule.length > 0) {
+      localStorage.setItem(STORAGE_KEYS.schedule, JSON.stringify(schedule));
+    } else {
+      localStorage.removeItem(STORAGE_KEYS.schedule);
+    }
+  }, [schedule]);
 
   const totalHours = useMemo(
     () => tasks.reduce((sum, task) => sum + Number(task.estimatedHours || 0), 0),
@@ -123,33 +190,110 @@ const StudyPlanner = () => {
   );
 
   const handleAddTask = (task) => {
-    setTasks((prev) => [...prev, { ...task, id: createId() }]);
+    const newTasks = [...tasks, { ...task, id: createId() }];
+    setTasks(newTasks);
+    
+    // Auto-generate schedule when a new task is added
+    if (newTasks.length > 0) {
+      setTimeout(() => handleGenerateSchedule(newTasks, false), 300);
+    }
   };
 
   const handleGenerateSchedule = useCallback(
-    (tasksToSchedule = tasks) => {
-      const plan = generateSchedule(tasksToSchedule);
-      setSchedule([]); // Clear the existing schedule
-      const firstDay = plan[0];
-      setSelectedDate(firstDay?.date || '');
-      setSelectedTasks(firstDay?.tasks || []);
+    async (tasksToSchedule = tasks, silent = false) => {
+      if (tasksToSchedule.length === 0) {
+        setSchedule([]);
+        setScheduleWarnings([]);
+        return;
+      }
 
-      toast({
-        title: plan.length ? 'Study schedule ready' : 'Need more info',
-        description: plan.length
-          ? 'We distributed your workload. Tap any day to view focus blocks.'
-          : 'Add at least one task with a deadline to generate a plan.',
-      });
+      setIsGenerating(true);
+      
+      try {
+        // Try Gemini AI optimization first
+        const aiInput: StudyTask[] = tasksToSchedule.map(task => ({
+          id: task.id || createId(),
+          name: task.name,
+          deadline: task.deadline,
+          estimatedHours: Number(task.estimatedHours) || 0,
+          priority: (task.priority || 'medium').toLowerCase() as 'high' | 'medium' | 'low',
+        }));
 
-      const urgentSlot = plan.find((day) => day.tasks.some((task) => task.priority === 'high'));
-      if (urgentSlot) {
-        toast({
-          title: 'Urgent block scheduled',
-          description: `Focus on ${urgentSlot.tasks.find((task) => task.priority === 'high')?.task} on ${new Date(
-            urgentSlot.date,
-          ).toLocaleDateString()}.`,
-          variant: 'destructive',
-        });
+        try {
+          const { schedule: aiSchedule, warnings } = await generateAISchedule({
+            tasks: aiInput,
+            maxHoursPerDay: 3,
+          });
+
+          if (warnings.length > 0) {
+            setScheduleWarnings(warnings);
+          } else {
+            setScheduleWarnings([]);
+          }
+
+          // Convert AI schedule format to match existing format
+          const formattedSchedule = aiSchedule.map(day => ({
+            date: day.date,
+            tasks: day.tasks.map(task => ({
+              task: task.task,
+              duration: task.duration,
+              priority: task.priority,
+            })),
+          }));
+          
+          setSchedule(formattedSchedule);
+          
+          const firstDay = formattedSchedule[0];
+          setSelectedDate(firstDay?.date || '');
+          setSelectedTasks(firstDay?.tasks || []);
+
+          if (!silent) {
+            toast({
+              title: aiSchedule.length ? 'Schedule generated' : 'Unable to schedule',
+              description: aiSchedule.length
+                ? 'AI optimized your study plan. Check the calendar for daily tasks.'
+                : 'Could not generate a feasible schedule. Check task deadlines.',
+            });
+
+            if (warnings.length > 0) {
+              toast({
+                title: 'Schedule warnings',
+                description: `Some deadlines may be tight. ${warnings.length} task(s) flagged.`,
+                variant: 'destructive',
+              });
+            }
+          }
+        } catch (aiError) {
+          // Fallback to basic algorithm if Gemini fails
+          console.warn('AI schedule generation failed, using fallback:', aiError);
+          const plan = generateSchedule(tasksToSchedule);
+          setSchedule(plan);
+          setScheduleWarnings([]);
+          
+          const firstDay = plan[0];
+          setSelectedDate(firstDay?.date || '');
+          setSelectedTasks(firstDay?.tasks || []);
+
+          if (!silent) {
+            toast({
+              title: plan.length ? 'Schedule generated' : 'Need more info',
+              description: plan.length
+                ? 'Workload distributed. Tap any day to view focus blocks.'
+                : 'Add at least one task with a deadline to generate a plan.',
+            });
+          }
+        }
+      } catch (error: any) {
+        console.error('Error generating schedule:', error);
+        if (!silent) {
+          toast({
+            title: 'Schedule generation failed',
+            description: error.message || 'Unable to generate schedule. Please try again.',
+            variant: 'destructive',
+          });
+        }
+      } finally {
+        setIsGenerating(false);
       }
     },
     [tasks, toast],
@@ -163,7 +307,7 @@ const StudyPlanner = () => {
     });
   };
 
-  const handleBulkScheduleFromClassroom = () => {
+  const handleBulkScheduleFromClassroom = async () => {
     const pendingAssignments = classroomAssignments.pending;
     if (!pendingAssignments.length) {
       toast({
@@ -190,11 +334,8 @@ const StudyPlanner = () => {
       }
 
       const updated = [...prev, ...newTasks];
-      handleGenerateSchedule(updated);
-      toast({
-        title: 'Schedule generated',
-        description: 'Pending Classroom tasks were added and scheduled automatically.',
-      });
+      // Auto-generate schedule when Classroom tasks are added
+      setTimeout(() => handleGenerateSchedule(updated, false), 300);
       return updated;
     });
   };
@@ -283,6 +424,25 @@ const StudyPlanner = () => {
             onPrefill={handlePrefillFromAssignment}
           />
 
+          {/* Schedule Warnings */}
+          {scheduleWarnings.length > 0 && (
+            <Card className="border-yellow-500/50 bg-yellow-500/5">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2 text-yellow-600 dark:text-yellow-500">
+                  <AlertCircle className="h-5 w-5" />
+                  Schedule Warnings
+                </CardTitle>
+              </CardHeader>
+              <CardContent>
+                <ul className="space-y-2 text-sm">
+                  {scheduleWarnings.map((warning, index) => (
+                    <li key={index} className="text-muted-foreground">• {warning}</li>
+                  ))}
+                </ul>
+              </CardContent>
+            </Card>
+          )}
+
           <Card>
             <CardHeader>
               <CardTitle>Tasks on {selectedHeading}</CardTitle>
@@ -299,26 +459,44 @@ const StudyPlanner = () => {
                     : 'Pick a day on the calendar to preview its focus blocks.'}
                 </div>
               ) : (
-                selectedTasks.map((task, index) => (
-                  <div
-                    key={`${selectedDate}-${index}`}
-                    className="flex items-center justify-between rounded-lg border bg-muted/30 px-3 py-2"
-                  >
-                    <div>
-                      <p className="font-semibold">{task.task}</p>
-                      <p className="text-xs text-muted-foreground">{task.duration}</p>
-                    </div>
-                    <Badge className={PRIORITY_BADGES[task.priority] || 'bg-primary/10 text-primary'}>
-                      {task.priority === 'buffer'
-                        ? 'Buffer'
-                        : task.priority?.charAt(0).toUpperCase() + task.priority?.slice(1)}
-                    </Badge>
+                <>
+                  {/* Daily total hours */}
+                  <div className="mb-3 rounded-lg bg-muted/50 p-2 text-sm">
+                    <span className="text-muted-foreground">Total time: </span>
+                    <span className="font-semibold">
+                      {selectedTasks.reduce((sum, task) => {
+                        const hours = parseFloat(task.duration.replace(' hrs', ''));
+                        return sum + (isNaN(hours) ? 0 : hours);
+                      }, 0).toFixed(1)} hrs
+                    </span>
                   </div>
-                ))
+                  
+                  {selectedTasks.map((task, index) => (
+                    <div
+                      key={`${selectedDate}-${index}`}
+                      className="flex items-center justify-between rounded-lg border bg-muted/30 px-3 py-2"
+                    >
+                      <div className="flex-1">
+                        <p className="font-semibold">{task.task}</p>
+                        <p className="text-xs text-muted-foreground">{task.duration}</p>
+                      </div>
+                      <Badge className={PRIORITY_BADGES[task.priority] || 'bg-primary/10 text-primary'}>
+                        {task.priority === 'buffer'
+                          ? 'Buffer'
+                          : task.priority?.charAt(0).toUpperCase() + task.priority?.slice(1)}
+                      </Badge>
+                    </div>
+                  ))}
+                </>
               )}
               {schedule.length > 0 && (
-                <Button variant="ghost" size="sm" onClick={() => handleGenerateSchedule()}>
-                  Re-run AI distribution
+                <Button 
+                  variant="ghost" 
+                  size="sm" 
+                  onClick={() => handleGenerateSchedule()}
+                  disabled={isGenerating}
+                >
+                  {isGenerating ? 'Regenerating...' : 'Re-generate schedule'}
                 </Button>
               )}
             </CardContent>

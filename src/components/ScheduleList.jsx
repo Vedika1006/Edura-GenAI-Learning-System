@@ -24,11 +24,19 @@ function ScheduleList({ schedule = [] }) {
       {schedule.map((day) => (
         <Card key={day.date}>
           <CardHeader className="flex flex-col gap-1 pb-2">
-            <CardTitle className="text-lg">{new Date(`${day.date}T00:00:00`).toLocaleDateString(undefined, {
-              weekday: 'long',
-              month: 'short',
-              day: 'numeric',
-            })}</CardTitle>
+            <div className="flex items-center justify-between">
+              <CardTitle className="text-lg">{new Date(`${day.date}T00:00:00`).toLocaleDateString(undefined, {
+                weekday: 'long',
+                month: 'short',
+                day: 'numeric',
+              })}</CardTitle>
+              <Badge variant="outline" className="text-xs">
+                {day.tasks.reduce((sum, task) => {
+                  const hours = parseFloat(task.duration?.replace(' hrs', '') || '0');
+                  return sum + (isNaN(hours) ? 0 : hours);
+                }, 0).toFixed(1)} hrs
+              </Badge>
+            </div>
             <p className="text-sm text-muted-foreground">{day.tasks.length} focused block(s)</p>
           </CardHeader>
           <CardContent className="space-y-3">

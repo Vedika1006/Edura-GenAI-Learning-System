@@ -34,8 +34,18 @@ function ScheduleCalendar({ schedule = [], onDateSelect }) {
     const iso = toLocalISO(date);
     const tasksForDay = taskMap.get(iso);
     if (!tasksForDay || tasksForDay.length === 0) return null;
+    
+    // Calculate total hours for this day
+    const totalHours = tasksForDay.reduce((sum, task) => {
+      const hours = parseFloat(task.duration?.replace(' hrs', '') || '0');
+      return sum + (isNaN(hours) ? 0 : hours);
+    }, 0);
+    
     return (
-      <span className="mt-1 text-[10px] font-semibold text-primary">{tasksForDay.length}</span>
+      <div className="mt-1 flex flex-col items-center gap-0.5">
+        <span className="text-[10px] font-semibold text-primary">{tasksForDay.length} task{tasksForDay.length !== 1 ? 's' : ''}</span>
+        <span className="text-[9px] text-muted-foreground">{totalHours.toFixed(1)}h</span>
+      </div>
     );
   };
 
