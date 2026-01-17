@@ -7,6 +7,7 @@ import { BrowserRouter, Routes, Route, Navigate } from "react-router-dom";
 import { ThemeProvider } from "@/components/ThemeProvider";
 import { TranslationProvider } from "@/components/TranslationProvider";
 import { Navbar } from "@/components/Navbar";
+import { VoiceAssistant } from "@/components/VoiceAssistant";
 import { useUserStore } from "@/store/userStore";
 import { initializeAuth } from "@/services/authService";
 
@@ -51,6 +52,7 @@ const App = () => {
             <div className="flex min-h-screen flex-col">
               <Navbar />
               <main className="flex-1">
+                <VoiceAssistant />
                 <Routes>
                   <Route path="/" element={<Landing />} />
                   <Route path="/login" element={<Login />} />
