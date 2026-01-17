@@ -31,9 +31,11 @@ Edura blends AI tutoring, collaborative learning spaces, and productivity toolin
 * **AI Guidance**: Gemini-powered tutor, roadmap builder, and course generator deliver contextual explanations, milestones, and syllabus drafts.
 * **Smart Planning**: AI Study Planner pairs Monaco/Judge0 practice tasks with auto-generated schedules and Google Classroom imports.
 * **Immersive Focus & VR**: Pomodoro room with adaptive audio/visuals, XP rewards, streak tracking, plus a dedicated Study VR space powered by FrameVR for real-time virtual collaboration.
-* **Knowledge Workspace**: Rich notes, flashcards, quizzes, discussions, mentor chat, and study groups with multilingual translation.
-* **Study Materials Hub**: Upload and organize PDFs, notes, and references with Supabase Storage folders tied to each course.
+* **Knowledge Workspace**: Rich notes with PDF/text extraction, flashcards, quizzes, time-aware learning recommendations, discussions, mentor chat, and study groups with multilingual translation.
+* **Study Materials Hub**: Upload and organize PDFs, notes, and references with Supabase Storage folders tied to each course. Advanced PDF processing using PDF.js for accurate text extraction.
 * **AI Revision Kit**: Generate quizzes and flashcards directly from uploaded content so students can drill tricky sections instantly.
+* **Time-Aware Learning**: Get personalized study recommendations optimized for your available time (5-480 minutes). AI generates tailored learning activities based on quick sessions, good windows, or extended study time.
+* **Roadmap Templates**: Cached, reusable AI-generated roadmap templates stored in database for instant access. Templates are generated once and shared across all users for common learning paths.
 * **Progress Intelligence**: Track streaks, XP, subject mastery, and assignment completion in unified analytics dashboards.
 * **Deadline-Aware Schedules**: Smart suggestions prioritize upcoming deadlines, Classroom imports, and personal goals to auto-build daily plans.
 * **Plain-Language Explanations**: Ask any question and the tutor breaks concepts down into simple, student-friendly language.
@@ -52,12 +54,13 @@ Edura blends AI tutoring, collaborative learning spaces, and productivity toolin
 ### **Feature Deep Dive**
 #### **Learning Roadmaps**
 
-Two modes:
+Three modes for flexible learning path creation:
 
-1. **Simple Roadmaps** for fast goal-based plans.
-2. **Detailed Roadmaps** with questionnaires that factor skill level, timeline, commitment, and target roles.
+1. **Simple Roadmaps** - Fast goal-based plans for quick learning objectives.
+2. **Detailed Roadmaps** - Comprehensive questionnaires that factor skill level, timeline, commitment, and target roles for personalized paths.
+3. **Roadmap Templates** - Pre-generated, cached templates stored in database for instant access. Templates are generated once using AI and then reused, improving performance and reducing API calls.
 
-AI produces milestone JSON that feeds the roadmap UI, full descriptions, and progress calculators.
+AI produces milestone JSON that feeds the roadmap UI, full descriptions, and progress calculators. Templates are automatically cached in the `roadmap_templates` table for optimal performance.
 
 #### **Focus Room**
 
@@ -78,10 +81,21 @@ Embedded FrameVR spaces with:
 
 #### **Notes Workspace**
 
-* Rich editor
-* PDF/text uploads
-* AI summaries, quizzes, flashcards
-* Tagging + search
+A comprehensive note-taking system with multiple tabs:
+
+* **Upload Tab**: Upload PDFs, DOC, DOCX, images (JPG, PNG) with automatic text extraction
+  * Advanced PDF processing using PDF.js for accurate multi-page text extraction
+  * Supports documents up to 20MB
+  * Auto-saves extracted content to database
+* **Summary Tab**: AI-generated summaries from uploaded content
+* **Quiz Tab**: Generate interactive quizzes from your notes with multiple-choice questions
+* **Flashcards Tab**: Create AI-generated flashcards for spaced repetition learning
+* **Time-Aware Learning Tab**: Get personalized study recommendations based on available time
+  * Input available time (5 minutes to 8 hours)
+  * AI generates tailored learning activities (concept, video, practice, revision)
+  * Categorizes sessions as Quick (5-15 min), Good Window (15-60 min), or Extended (60+ min)
+  * Provides specific resources, tips, and duration estimates for each recommendation
+* **Search & Organization**: Tag notes, search content, and organize by topic
 
 #### **Community & Mentorship**
 
@@ -138,8 +152,11 @@ Embedded FrameVR spaces with:
 * **Storage**: Supabase Storage
 * **API**: Express.js server for external course fetching
 * **AI Services**:
-  * Google Gemini AI (chat, summaries, flashcards, quizzes, roadmaps)
+  * Google Gemini AI (chat, summaries, flashcards, quizzes, roadmaps, time-aware recommendations)
   * RapidAPI Deep Translate (multi-language support)
+* **Document Processing**:
+  * PDF.js (pdfjs-dist) for PDF text extraction
+  * Support for multiple document formats (PDF, DOC, DOCX, images)
 
 ### Project Structure
 
@@ -202,6 +219,8 @@ edura/
 │   │   ├── leaderboardService.ts
 │   │   ├── notesService.ts
 │   │   ├── roadmapService.ts / roadmapShService.ts
+│   │   ├── roadmapTemplateService.ts    # Template caching & retrieval
+│   │   ├── timeAwareService.ts           # Time-aware learning recommendations
 │   │   ├── translateService.ts
 │   │   └── userService.ts
 │   ├── store/
@@ -245,10 +264,14 @@ The application uses Supabase (PostgreSQL) with the following main tables:
   * Title, content, summary
   * File attachments (Supabase Storage)
   * AI-generated summaries
-* **roadmaps**: Learning roadmaps
+* **roadmaps**: Learning roadmaps (user-specific)
   * Goal description
   * Milestones (JSONB array)
   * Progress percentage
+* **roadmap\_templates**: Cached roadmap templates (shared)
+  * Slug, title, description
+  * Content nodes (JSONB)
+  * Generated once, reused across all users
 * **study\_sessions**: Focus room sessions
   * Duration, XP earned
   * Mode (focus/break)
@@ -280,11 +303,16 @@ The application uses Supabase (PostgreSQL) with the following main tables:
   * Chat responses
   * Content summarization
   * Quiz/flashcard generation
-  * Roadmap generation
+  * Roadmap generation (simple, detailed, and templates)
+  * Time-aware learning recommendations
 * **RapidAPI Deep Translate**:
   * Text translation
   * Multi-language support
   * Translation caching
+* **PDF.js** (pdfjs-dist):
+  * PDF text extraction for notes workspace
+  * Multi-page PDF processing
+  * Automatic content extraction from uploaded documents
 
 ### State Management
 
@@ -391,6 +419,8 @@ Public routes:
 
 - Create a new project at [supabase.com](https://supabase.com)
 - Go to SQL Editor and run `supabase-schema.sql`
+  - **If you have an existing `courses` table**, run `migrate-courses-table.sql` instead (see [COURSE_MIGRATION.md](COURSE_MIGRATION.md))
+  - **For roadmap templates**, run `migrate-roadmap-templates.sql` to add the templates table
 - Get your credentials from Project Settings → API
 - Update `.env` with your Supabase URL and anon key
 
@@ -460,6 +490,7 @@ npm run dev:server   # Backend (port 3001)
 * `react-router-dom` - Routing
 * `@supabase/supabase-js` - Database & auth
 * `@google/genai` - Gemini AI
+* `pdfjs-dist` - PDF text extraction for notes
 * `zustand` - State management
 * `@tanstack/react-query` - Server state
 * `framer-motion` - Animations
@@ -521,6 +552,16 @@ For issues and questions:
 2. Verify environment variables are set correctly
 3. Check Supabase logs (Dashboard → Logs)
 4. Review the [SETUP.md](SETUP.md) guide
+5. For course-related issues, see [COURSE_MIGRATION.md](COURSE_MIGRATION.md)
+
+## Recent Updates & Features
+
+### Latest Additions
+
+* **Time-Aware Learning** - New feature in Notes workspace providing personalized study recommendations based on available time slots
+* **Roadmap Templates** - Cached, reusable roadmap templates stored in database for faster loading and reduced API costs
+* **Enhanced PDF Processing** - Improved PDF.js integration for better text extraction from uploaded documents
+* **Course Migration Tools** - Added migration scripts for existing database installations (see [COURSE_MIGRATION.md](COURSE_MIGRATION.md))
 
 ## Roadmap
 
@@ -531,6 +572,8 @@ For issues and questions:
 * [ ] Peer review system
 * [ ] Certificate generation
 * [ ] Integration with more learning platforms
+* [ ] Offline mode support
+* [ ] Enhanced AI tutor with voice interaction
 
 ## Acknowledgments
 
