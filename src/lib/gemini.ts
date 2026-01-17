@@ -832,3 +832,129 @@ Rules:
   }
 }
 
+export interface TimeAwareInput {
+  availableTime: number; // in minutes
+  subject: string;
+  goal?: string; // Optional learning goal
+}
+
+export interface TimeAwareResource {
+  title: string;
+  url?: string;
+  type?: 'video' | 'article' | 'tutorial' | 'documentation';
+}
+
+export interface TimeAwareRecommendation {
+  type: 'concept' | 'video' | 'practice' | 'revision';
+  title: string;
+  description: string;
+  duration: number; // in minutes
+  resources: TimeAwareResource[];
+  tips: string[];
+}
+
+/**
+ * Generate time-aware learning recommendations using Gemini AI
+ */
+export async function generateTimeAwareRecommendations(
+  input: TimeAwareInput
+): Promise<TimeAwareRecommendation[]> {
+  try {
+    const { availableTime, subject, goal } = input;
+
+    // Determine time category and strategy
+    let timeStrategy = '';
+    if (availableTime < 15) {
+      timeStrategy = 'Quick Session (<15 min): Focus on ONE key concept or quick revision. Prioritize the most important learning point.';
+    } else if (availableTime <= 30) {
+      timeStrategy = 'Good Window (15-30 min): Include 2-3 focused segments mixing concept learning with brief practice.';
+    } else if (availableTime <= 60) {
+      timeStrategy = 'Extended Time (30-60 min): Mix concept learning, video content, hands-on practice, and review. Include multiple learning activities.';
+    } else {
+      timeStrategy = 'Comprehensive Session (>60 min): Full learning experience with modules, projects, multiple practice exercises, and thorough review.';
+    }
+
+    const goalContext = goal ? `\nLearning Goal: ${goal}` : '';
+
+    const prompt = `You are Edura's time-aware learning assistant. Create a focused, practical study plan optimized for the available time and aligned with the learner's goal.
+
+Subject/Topic: ${subject}
+Available Time: ${availableTime} minutes${goalContext}
+
+Strategy: ${timeStrategy}
+
+Generate recommendations that:
+- Total duration should closely match ${availableTime} minutes (within 5 minutes)
+- Be practical and actionable
+- Include diverse learning types (concept, video, practice, revision)
+- Provide specific resources when possible
+- Offer learning tips for each recommendation
+
+Return ONLY valid JSON in this exact format:
+{
+  "recommendations": [
+    {
+      "type": "concept|video|practice|revision",
+      "title": "Clear, descriptive title",
+      "description": "What the learner will do in this activity",
+      "duration": 10,
+      "resources": [
+        {
+          "title": "Resource title",
+          "url": "https://example.com (optional)",
+          "type": "video|article|tutorial|documentation (optional)"
+        }
+      ],
+      "tips": [
+        "Actionable tip for this activity",
+        "Another helpful tip"
+      ]
+    }
+  ]
+}
+
+Rules:
+- Total duration of all recommendations should be approximately ${availableTime} minutes
+- Include 1-4 recommendations based on available time
+- Each recommendation should have 1-3 resources (URLs optional but preferred)
+- Each recommendation should have 2-4 actionable tips
+- Make recommendations specific to "${subject}"${goal ? ` and aligned with the goal: "${goal}"` : ''}
+- Prioritize practical, hands-on learning when time allows
+- Tailor recommendations to help achieve the stated learning goal if provided`;
+
+    const text = await generateText(prompt);
+    const result = parseJsonResponse<{ recommendations: TimeAwareRecommendation[] }>(text);
+
+    // Normalize and validate recommendations
+    const recommendations = (result.recommendations || []).map((rec) => ({
+      type: (['concept', 'video', 'practice', 'revision'].includes(rec.type)
+        ? rec.type
+        : 'concept') as 'concept' | 'video' | 'practice' | 'revision',
+      title: rec.title || 'Untitled Activity',
+      description: rec.description || '',
+      duration: Math.max(1, Math.min(rec.duration || 10, 120)), // Clamp between 1-120 min
+      resources: Array.isArray(rec.resources) ? rec.resources : [],
+      tips: Array.isArray(rec.tips) ? rec.tips : [],
+    })).filter((rec) => rec.title && rec.description);
+
+    // Ensure recommendations don't exceed available time significantly
+    const totalDuration = recommendations.reduce((sum, rec) => sum + rec.duration, 0);
+    if (totalDuration > availableTime * 1.2) {
+      // Scale down if significantly over
+      const scale = availableTime / totalDuration;
+      recommendations.forEach((rec) => {
+        rec.duration = Math.round(rec.duration * scale);
+      });
+    }
+
+    if (recommendations.length === 0) {
+      throw new Error('No recommendations generated. Please try again.');
+    }
+
+    return recommendations;
+  } catch (error) {
+    console.error('Error generating time-aware recommendations:', error);
+    throw new Error('Failed to generate time-aware recommendations. Please try again.');
+  }
+}
+

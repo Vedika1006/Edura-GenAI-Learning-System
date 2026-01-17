@@ -9,7 +9,14 @@ import { extractTextFromFile, createNote } from '@/services/notesService';
 import { getCurrentUserId } from '@/lib/auth';
 import { TranslatedText } from '@/components/TranslatedText';
 import { useTranslatedText } from '@/hooks/useTranslation';
-import { Upload, FileText, Sparkles, Download, Loader2 } from 'lucide-react';
+import { generateTimeAwareRecommendations, getTimeCategory } from '@/services/timeAwareService';
+import type { TimeAwareRecommendation } from '@/services/timeAwareService';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import { Badge } from '@/components/ui/badge';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { Textarea } from '@/components/ui/textarea';
+import { ExternalLink, Upload, FileText, Sparkles, Download, Loader2, Clock, BookOpen, Video, Target, RefreshCw } from 'lucide-react';
 
 interface Flashcard {
   question: string;
@@ -221,11 +228,12 @@ export default function Notes() {
       </motion.div>
 
       <Tabs defaultValue="upload" className="space-y-6">
-        <TabsList className="grid w-full grid-cols-4">
+        <TabsList className="grid w-full grid-cols-5">
           <TabsTrigger value="upload"><TranslatedText text="Upload" /></TabsTrigger>
           <TabsTrigger value="summary"><TranslatedText text="Summary" /></TabsTrigger>
           <TabsTrigger value="flashcards"><TranslatedText text="Flashcards" /></TabsTrigger>
           <TabsTrigger value="quiz"><TranslatedText text="Quiz" /></TabsTrigger>
+          <TabsTrigger value="time-aware">Time-Aware</TabsTrigger>
         </TabsList>
 
         {/* Upload Tab */}
@@ -463,7 +471,283 @@ export default function Notes() {
             </div>
           )}
         </TabsContent>
+
+        {/* Time-Aware Learning Tab */}
+        <TabsContent value="time-aware">
+          <TimeAwareLearning />
+        </TabsContent>
       </Tabs>
+    </div>
+  );
+}
+
+// Time-Aware Learning Component
+function TimeAwareLearning() {
+  const [timeValue, setTimeValue] = useState<string>('30');
+  const [timeUnit, setTimeUnit] = useState<'minutes' | 'hours'>('minutes');
+  const [subject, setSubject] = useState<string>('');
+  const [goal, setGoal] = useState<string>('');
+  const [recommendations, setRecommendations] = useState<TimeAwareRecommendation[]>([]);
+  const [isGenerating, setIsGenerating] = useState(false);
+  const { toast } = useToast();
+
+  // Convert time to minutes for calculations
+  const timeInMinutes = timeUnit === 'hours' 
+    ? Number(timeValue) * 60 
+    : Number(timeValue);
+  
+  const timeCategory = getTimeCategory(timeInMinutes || 30);
+
+  const handleGenerate = async () => {
+    if (!subject.trim()) {
+      toast({
+        title: 'Subject required',
+        description: 'Please enter a subject or topic to learn.',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    const timeMinutes = timeInMinutes;
+    if (timeMinutes < 5 || timeMinutes > 480) {
+      toast({
+        title: 'Invalid time',
+        description: 'Available time must be between 5 and 480 minutes (0.08 - 8 hours).',
+        variant: 'destructive',
+      });
+      return;
+    }
+
+    setIsGenerating(true);
+    try {
+      const result = await generateTimeAwareRecommendations({
+        availableTime: timeMinutes,
+        subject: subject.trim(),
+        goal: goal.trim() || undefined,
+      });
+      setRecommendations(result);
+      toast({
+        title: 'Recommendations generated',
+        description: `Generated ${result.length} personalized recommendations for your ${timeValue} ${timeUnit} session.`,
+      });
+    } catch (error: any) {
+      toast({
+        title: 'Error generating recommendations',
+        description: error.message || 'Failed to generate recommendations. Please try again.',
+        variant: 'destructive',
+      });
+    } finally {
+      setIsGenerating(false);
+    }
+  };
+
+  const totalDuration = recommendations.reduce((sum, rec) => sum + rec.duration, 0);
+
+  return (
+    <div className="space-y-6">
+      <Card>
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2">
+            <Clock className="h-6 w-6 text-primary" />
+            Time-Aware Learning
+          </CardTitle>
+          <CardDescription>
+            Get personalized study recommendations optimized for your available time
+          </CardDescription>
+        </CardHeader>
+        <CardContent className="space-y-6">
+          {/* Input Section */}
+          <div className="grid gap-4 md:grid-cols-2">
+            {/* Time Input with Dropdown */}
+            <div className="space-y-2">
+              <Label htmlFor="available-time">Available Study Time</Label>
+              <div className="flex gap-2">
+                <Input
+                  id="available-time"
+                  type="number"
+                  min={timeUnit === 'hours' ? '0.08' : '5'}
+                  max={timeUnit === 'hours' ? '8' : '480'}
+                  step={timeUnit === 'hours' ? '0.5' : '1'}
+                  value={timeValue}
+                  onChange={(e) => setTimeValue(e.target.value)}
+                  placeholder={timeUnit === 'hours' ? '0.5' : '30'}
+                  className="flex-1"
+                />
+                <Select value={timeUnit} onValueChange={(value: 'minutes' | 'hours') => setTimeUnit(value)}>
+                  <SelectTrigger className="w-[120px]">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="minutes">Minutes</SelectItem>
+                    <SelectItem value="hours">Hours</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+            </div>
+
+            {/* Subject Input */}
+            <div className="space-y-2">
+              <Label htmlFor="subject">Subject / Topic</Label>
+              <Input
+                id="subject"
+                type="text"
+                value={subject}
+                onChange={(e) => setSubject(e.target.value)}
+                placeholder="e.g., React Hooks, Python Classes, Calculus"
+              />
+              <p className="text-xs text-muted-foreground">What would you like to learn?</p>
+            </div>
+          </div>
+
+          {/* Learning Goal */}
+          <div className="space-y-2">
+            <Label htmlFor="goal">Learning Goal (Optional)</Label>
+            <Textarea
+              id="goal"
+              value={goal}
+              onChange={(e) => setGoal(e.target.value)}
+              placeholder="e.g., Understand how to use React Hooks in a real project, Build a basic calculator app, Prepare for an exam on calculus fundamentals..."
+              rows={3}
+              className="resize-none"
+            />
+            <p className="text-xs text-muted-foreground">
+              What is your goal for learning this topic? This helps us personalize your recommendations.
+            </p>
+          </div>
+
+          {/* Generate Button */}
+          <Button
+            onClick={handleGenerate}
+            disabled={isGenerating || !subject.trim()}
+            className="w-full"
+            size="lg"
+          >
+            {isGenerating ? (
+              <>
+                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
+                Generating recommendations...
+              </>
+            ) : (
+              <>
+                <Sparkles className="mr-2 h-4 w-4" />
+                Generate Personalized Plan
+              </>
+            )}
+          </Button>
+        </CardContent>
+      </Card>
+
+      {/* Recommendations Display */}
+      {recommendations.length > 0 && (
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          className="space-y-4"
+        >
+          <div className="flex items-center justify-between">
+            <div>
+              <h3 className="text-2xl font-semibold">Your Study Plan</h3>
+              <p className="text-sm text-muted-foreground">
+                {recommendations.length} activities • Total: {totalDuration} minutes
+              </p>
+            </div>
+            <Button variant="outline" size="sm" onClick={handleGenerate} disabled={isGenerating}>
+              <RefreshCw className="mr-2 h-4 w-4" />
+              Regenerate
+            </Button>
+          </div>
+
+          <div className="grid gap-4 md:grid-cols-2 lg:grid-cols-3">
+            {recommendations.map((rec, index) => (
+              <motion.div
+                key={index}
+                initial={{ opacity: 0, y: 20 }}
+                animate={{ opacity: 1, y: 0 }}
+                transition={{ delay: index * 0.1 }}
+              >
+                <Card className="h-full transition-all hover:shadow-lg">
+                  <CardHeader>
+                    <div className="flex items-start justify-between">
+                      <div className="flex-1">
+                        <Badge
+                          variant="outline"
+                          className={`mb-2 ${
+                            rec.type === 'concept'
+                              ? 'border-purple-500 text-purple-600 dark:text-purple-400'
+                              : rec.type === 'video'
+                              ? 'border-red-500 text-red-600 dark:text-red-400'
+                              : rec.type === 'practice'
+                              ? 'border-green-500 text-green-600 dark:text-green-400'
+                              : 'border-blue-500 text-blue-600 dark:text-blue-400'
+                          }`}
+                        >
+                          {rec.type.charAt(0).toUpperCase() + rec.type.slice(1)}
+                        </Badge>
+                        <CardTitle className="text-lg">{rec.title}</CardTitle>
+                      </div>
+                      <Badge variant="secondary" className="ml-2">
+                        {rec.duration}m
+                      </Badge>
+                    </div>
+                  </CardHeader>
+                  <CardContent className="space-y-4">
+                    <p className="text-sm text-muted-foreground">{rec.description}</p>
+
+                    {/* Resources */}
+                    {rec.resources && rec.resources.length > 0 && (
+                      <div className="space-y-2">
+                        <h4 className="text-sm font-semibold flex items-center gap-1">
+                          <BookOpen className="h-3.5 w-3.5" />
+                          Resources
+                        </h4>
+                        <ul className="space-y-1.5">
+                          {rec.resources.map((resource, resIndex) => (
+                            <li key={resIndex} className="text-xs">
+                              {resource.url ? (
+                                <a
+                                  href={resource.url}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
+                                  className="flex items-center gap-1 text-primary hover:underline"
+                                >
+                                  {resource.type === 'video' && <Video className="h-3 w-3" />}
+                                  {resource.type === 'article' && <FileText className="h-3 w-3" />}
+                                  {resource.title}
+                                  <ExternalLink className="h-3 w-3" />
+                                </a>
+                              ) : (
+                                <span className="text-muted-foreground">{resource.title}</span>
+                              )}
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+
+                    {/* Tips */}
+                    {rec.tips && rec.tips.length > 0 && (
+                      <div className="space-y-2">
+                        <h4 className="text-sm font-semibold flex items-center gap-1">
+                          <Target className="h-3.5 w-3.5" />
+                          Learning Tips
+                        </h4>
+                        <ul className="space-y-1.5">
+                          {rec.tips.map((tip, tipIndex) => (
+                            <li key={tipIndex} className="text-xs text-muted-foreground flex items-start gap-1.5">
+                              <span className="text-primary mt-0.5">•</span>
+                              <span>{tip}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    )}
+                  </CardContent>
+                </Card>
+              </motion.div>
+            ))}
+          </div>
+        </motion.div>
+      )}
     </div>
   );
 }
