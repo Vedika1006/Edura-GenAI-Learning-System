@@ -6,7 +6,7 @@ import { Progress } from '@/components/ui/progress';
 import { useUserStore } from '@/store/userStore';
 import { useTranslatedText } from '@/hooks/useTranslation';
 import { TranslatedText } from '@/components/TranslatedText';
-import { BookOpen, Brain, Target, Zap, Trophy, Clock, Loader2, RefreshCw, Sparkles } from 'lucide-react';
+import { BookOpen, Brain, Target, Zap, Trophy, Clock, Loader2, RefreshCw, Sparkles, Activity, ArrowRight, Calendar, Star, Flame, GraduationCap, Layout } from 'lucide-react';
 import { Link, useNavigate } from 'react-router-dom';
 import { getCurrentUserId } from '@/lib/auth';
 import { getUserProfile } from '@/services/userService';
@@ -290,271 +290,314 @@ export default function Dashboard() {
   }
 
   return (
-    <div className="min-h-screen">
-      <div className="container px-4 py-8">
-        {/* Welcome Section with For You Today */}
-        <motion.div
-          initial={{ opacity: 0, y: -20 }}
-          animate={{ opacity: 1, y: 0 }}
-          className="mb-8 flex flex-col gap-4 md:flex-row md:items-center"
-        >
-          <div className="flex-shrink-0 md:w-auto md:min-w-[280px]">
-            <h1 className="text-3xl font-bold">
+    <div className="min-h-screen bg-gradient-to-br from-background via-background to-secondary/5 pb-12">
+      {/* Decorative background elements */}
+      <div className="fixed inset-0 z-0 pointer-events-none overflow-hidden">
+        <div className="absolute top-[-10%] right-[-5%] w-[500px] h-[500px] rounded-full bg-primary/5 blur-[100px]" />
+        <div className="absolute bottom-[-10%] left-[-5%] w-[500px] h-[500px] rounded-full bg-accent/5 blur-[100px]" />
+      </div>
+
+      <div className="container relative z-10 px-4 py-8 space-y-8">
+        {/* Header Section */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <motion.div
+            initial={{ opacity: 0, x: -20 }}
+            animate={{ opacity: 1, x: 0 }}
+            className="space-y-1"
+          >
+            <h1 className="text-4xl font-bold tracking-tight bg-clip-text text-transparent bg-gradient-to-r from-primary to-primary/60">
               {welcomeText}, {user?.name}! 👋
             </h1>
-          </div>
+            <p className="text-muted-foreground text-lg">
+              {readyText}
+            </p>
+          </motion.div>
           
-          {/* For You Today */}
           <motion.div
             initial={{ opacity: 0, x: 20 }}
             animate={{ opacity: 1, x: 0 }}
-            transition={{ delay: 0.2 }}
-            className="flex-1 w-full md:min-w-0"
+            className="flex items-center gap-2 bg-card/50 backdrop-blur-sm p-2 rounded-full border shadow-sm"
           >
-            <Card className="h-full">
-              <CardHeader className="flex flex-row items-center justify-between space-y-0 pb-3">
-                <div className="flex items-center gap-2">
-                  <Sparkles className="h-5 w-5 text-primary" />
-                  <CardTitle className="text-lg">For You Today</CardTitle>
-                </div>
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => loadDailyQuote(true)}
-                  disabled={isQuoteLoading}
-                  className="h-8 w-8 p-0"
-                  aria-label="Refresh quote"
-                >
-                  <RefreshCw className={cn("h-4 w-4", isQuoteLoading && "animate-spin")} />
-                </Button>
-              </CardHeader>
-              <CardContent>
-                {isQuoteLoading ? (
-                  <div className="flex items-center gap-2 text-sm text-muted-foreground">
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    <span>Generating...</span>
-                  </div>
-                ) : (
-                  <p className="text-sm leading-relaxed text-foreground" style={{ lineHeight: '1.6' }}>
-                    {dailyQuote || "Every step forward, no matter how small, is progress. Keep going."}
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-          </motion.div>
-        </motion.div>
-
-        {/* Stats Cards */}
-        <div className="mb-8 grid gap-4 md:grid-cols-4">
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.1 }}
-          >
-            <Card>
-              <CardContent className="flex items-center gap-4 p-6">
-                <div className="rounded-full bg-primary/10 p-3">
-                  <Zap className="h-6 w-6 text-primary" />
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">{totalXPText}</p>
-                  <p className="text-2xl font-bold">{userData.xp}</p>
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.2 }}
-          >
-            <Card>
-              <CardContent className="flex items-center gap-4 p-6">
-                <div className="rounded-full bg-success/10 p-3">
-                  <Trophy className="h-6 w-6 text-success" />
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">{levelText}</p>
-                  <p className="text-2xl font-bold">{userData.level}</p>
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.3 }}
-          >
-            <Card>
-              <CardContent className="flex items-center gap-4 p-6">
-                <div className="rounded-full bg-accent/10 p-3">
-                  <BookOpen className="h-6 w-6 text-accent" />
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">{coursesText}</p>
-                  <p className="text-2xl font-bold">{totalCourses}</p>
-                </div>
-              </CardContent>
-            </Card>
-          </motion.div>
-
-          <motion.div
-            initial={{ opacity: 0, y: 20 }}
-            animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: 0.4 }}
-          >
-            <Card>
-              <CardContent className="flex items-center gap-4 p-6">
-                <div className="rounded-full bg-destructive/10 p-3">
-                  <Clock className="h-6 w-6 text-destructive" />
-                </div>
-                <div>
-                  <p className="text-sm text-muted-foreground">{streakText}</p>
-                  <p className="text-2xl font-bold">{userData.streak} {daysText}</p>
-                </div>
-              </CardContent>
-            </Card>
+             <div className="bg-primary/10 p-2 rounded-full">
+                <Flame className="h-5 w-5 text-primary" />
+             </div>
+             <div className="pr-4">
+                <p className="text-sm font-medium">{userData.streak} {daysText}</p>
+                <p className="text-xs text-muted-foreground">{streakText}</p>
+             </div>
           </motion.div>
         </div>
 
-        <div className="grid gap-6 lg:grid-cols-3">
-          {/* Main Content */}
-          <div className="lg:col-span-2 space-y-6">
-            {/* Quick Actions */}
-            <Card>
-              <CardHeader>
-                <CardTitle>{quickActionsTitle}</CardTitle>
-                <CardDescription>{quickActionsDesc}</CardDescription>
-              </CardHeader>
-              <CardContent>
-                <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
-                  {quickActions.map((action, index) => (
-                    <motion.div
-                      key={action.label}
-                      initial={{ opacity: 0, scale: 0.8 }}
-                      animate={{ opacity: 1, scale: 1 }}
-                      transition={{ delay: 0.5 + index * 0.1 }}
-                    >
-                      <Link to={action.path}>
-                        <Button
-                          variant="outline"
-                          className="h-auto flex-col gap-2 p-4 w-full"
-                        >
-                          <action.icon className={`h-6 w-6 ${action.color}`} />
-                          <span className="text-xs"><TranslatedText text={action.label} /></span>
-                        </Button>
-                      </Link>
-                    </motion.div>
-                  ))}
-                </div>
-              </CardContent>
-            </Card>
+        {/* Stats Grid - Aesthetic Cards */}
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+           {/* XP Card */}
+           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.1 }}>
+             <Card className="border-none shadow-lg bg-gradient-to-br from-primary/10 to-transparent relative overflow-hidden h-full">
+               <div className="absolute right-0 top-0 p-4 opacity-10">
+                 <Zap className="h-24 w-24" />
+               </div>
+               <CardContent className="p-6 flex flex-col justify-between h-full">
+                 <div className="space-y-2">
+                   <div className="p-2 w-fit rounded-lg bg-primary/20 text-primary">
+                     <Zap className="h-5 w-5" />
+                   </div>
+                   <h3 className="text-muted-foreground font-medium">{totalXPText}</h3>
+                 </div>
+                 <div className="mt-4">
+                   <p className="text-4xl font-bold tracking-tight">{userData.xp}</p>
+                   <p className="text-sm text-muted-foreground mt-1">Total Experience Points</p>
+                 </div>
+               </CardContent>
+             </Card>
+           </motion.div>
 
-            {/* Active Courses */}
-            <Card>
-              <CardHeader>
-                <CardTitle>{yourCoursesTitle}</CardTitle>
-                <CardDescription>{yourCoursesDesc}</CardDescription>
-              </CardHeader>
-              <CardContent className="space-y-4">
-                {courses.length === 0 ? (
-                  <div className="text-center py-8">
-                    <BookOpen className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
-                    <p className="text-muted-foreground mb-4">No courses yet. Start learning!</p>
-                    <Button asChild>
-                      <Link to="/courses">
-                        <TranslatedText text="Browse Courses" />
-                      </Link>
-                    </Button>
-                  </div>
-                ) : (
-                  courses.map((course, index) => (
-                    <motion.div
-                      key={course.id}
-                      initial={{ opacity: 0, x: -20 }}
-                      animate={{ opacity: 1, x: 0 }}
-                      transition={{ delay: 0.6 + index * 0.1 }}
-                      className="space-y-2"
-                    >
-                      <div className="flex items-center justify-between">
-                        <div>
-                          <h4 className="font-semibold">{course.title}</h4>
-                          <p className="text-sm text-muted-foreground">
-                            {course.completedModules || 0} {ofText} {course.total_modules || 0} {modulesCompletedText}
-                          </p>
+           {/* Level Card */}
+           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.2 }}>
+             <Card className="border-none shadow-lg bg-gradient-to-br from-success/10 to-transparent relative overflow-hidden h-full">
+               <div className="absolute right-0 top-0 p-4 opacity-10">
+                 <Trophy className="h-24 w-24" />
+               </div>
+               <CardContent className="p-6 flex flex-col justify-between h-full">
+                 <div className="space-y-4">
+                    <div className="flex justify-between items-start">
+                        <div className="p-2 w-fit rounded-lg bg-success/20 text-success">
+                          <Trophy className="h-5 w-5" />
                         </div>
-                        <Button variant="outline" size="sm" asChild>
-                          <Link to={`/courses/${course.id}`}>
-                            {continueText}
-                          </Link>
-                        </Button>
-                      </div>
-                      <Progress value={course.progress || 0} />
-                    </motion.div>
-                  ))
-                )}
-              </CardContent>
-            </Card>
-          </div>
-
-          {/* Sidebar */}
-          <div className="space-y-6">
-            {/* Level Progress */}
-            <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.7 }}
-            >
-              <Card>
-                <CardHeader>
-                  <CardTitle>{levelProgressTitle}</CardTitle>
-                  <CardDescription>
-                    {xpNeeded} {xpToLevelText} {userData.level + 1}
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <Progress value={levelProgress} />
-                    <div className="flex items-center justify-between text-sm">
-                      <span>{levelText} {userData.level}</span>
-                      <span>{levelText} {userData.level + 1}</span>
+                        <span className="text-sm font-semibold text-success">Level {userData.level}</span>
                     </div>
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
-
-            {/* Today's Goal */}
-            <motion.div
-              initial={{ opacity: 0, x: 20 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: 0.8 }}
-            >
-              <Card>
-                <CardHeader>
-                  <CardTitle>{todaysGoalTitle}</CardTitle>
-                  <CardDescription>{todaysGoalDesc}</CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <div className="space-y-4">
-                    <div className="flex items-center justify-between">
-                      <span className="text-sm">{completeModulesText} {todayGoal} {modulesText}</span>
-                      <span className="text-sm text-muted-foreground">{todayModulesCompleted}/{todayGoal}</span>
+                    <div>
+                        <h3 className="text-muted-foreground font-medium">{levelProgressTitle}</h3>
+                        <div className="flex items-end gap-2 mt-2">
+                            <span className="text-4xl font-bold">{Math.floor(levelProgress)}%</span>
+                            <span className="text-sm text-muted-foreground mb-1">to Level {userData.level + 1}</span>
+                        </div>
                     </div>
-                    <Progress value={(todayModulesCompleted / todayGoal) * 100} />
-                    <Button className="w-full" variant="outline" asChild>
-                      <Link to="/courses">
-                        {startLearningText}
-                      </Link>
-                    </Button>
-                  </div>
-                </CardContent>
-              </Card>
-            </motion.div>
+                 </div>
+                 <div className="mt-4">
+                   <Progress value={levelProgress} className="h-2" />
+                 </div>
+               </CardContent>
+             </Card>
+           </motion.div>
 
-          </div>
+           {/* Goals Card */}
+           <motion.div initial={{ opacity: 0, y: 20 }} animate={{ opacity: 1, y: 0 }} transition={{ delay: 0.3 }}>
+             <Card className="border-none shadow-lg bg-gradient-to-br from-accent/10 to-transparent relative overflow-hidden h-full">
+               <div className="absolute right-0 top-0 p-4 opacity-10">
+                 <Target className="h-24 w-24" />
+               </div>
+               <CardContent className="p-6 flex flex-col justify-between h-full">
+                  <div className="space-y-2">
+                   <div className="p-2 w-fit rounded-lg bg-accent/20 text-accent">
+                     <Target className="h-5 w-5" />
+                   </div>
+                   <h3 className="text-muted-foreground font-medium">{todaysGoalTitle}</h3>
+                 </div>
+                 <div className="mt-4 space-y-3">
+                   <div className="flex justify-between text-sm">
+                     <span className="font-medium">{todayModulesCompleted} / {todayGoal} Modules</span>
+                     <span className="text-muted-foreground">{Math.round((todayModulesCompleted / todayGoal) * 100)}%</span>
+                   </div>
+                   <Progress value={(todayModulesCompleted / todayGoal) * 100} className="h-2" />
+                   <p className="text-xs text-muted-foreground">{todaysGoalDesc}</p>
+                 </div>
+               </CardContent>
+             </Card>
+           </motion.div>
+        </div>
+
+        {/* Main Content Area */}
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8">
+            {/* Left Column - 8 cols */}
+            <div className="lg:col-span-8 space-y-8">
+                {/* Active Courses Section */}
+                <section>
+                    <div className="flex items-center justify-between mb-4">
+                        <div className="flex items-center gap-2">
+                             <Layout className="h-5 w-5 text-primary" />
+                            <h2 className="text-xl font-bold">{yourCoursesTitle}</h2>
+                        </div>
+                        <Link to="/courses" className="text-sm text-primary hover:underline flex items-center gap-1">
+                            Browse all <ArrowRight className="h-4 w-4" />
+                        </Link>
+                    </div>
+
+                    {courses.length === 0 ? (
+                        <Card className="border-dashed py-12">
+                             <div className="text-center">
+                                <BookOpen className="h-12 w-12 text-muted-foreground mx-auto mb-4" />
+                                <h3 className="text-lg font-medium mb-2">No courses started yet</h3>
+                                <p className="text-muted-foreground mb-6 max-w-sm mx-auto">
+                                    Start your learning journey today by exploring our catalog of courses.
+                                </p>
+                                <Button asChild>
+                                  <Link to="/courses">
+                                    <TranslatedText text="Explore Courses" />
+                                  </Link>
+                                </Button>
+                              </div>
+                        </Card>
+                    ) : (
+                        <div className="grid gap-4">
+                            {courses.map((course, index) => (
+                                <motion.div
+                                    key={course.id}
+                                    initial={{ opacity: 0, x: -20 }}
+                                    animate={{ opacity: 1, x: 0 }}
+                                    transition={{ delay: 0.4 + index * 0.1 }}
+                                >
+                                    <Card className="group overflow-hidden border-none shadow-md hover:shadow-xl transition-all duration-300">
+                                        <div className="flex flex-col md:flex-row">
+                                            {/* Decorative colored strip or image placeholder */}
+                                            <div className={cn(
+                                                "h-32 md:h-auto md:w-48 relative flex-shrink-0 flex items-center justify-center", 
+                                                // Generate a consistent random-ish color based on id/index
+                                                index % 3 === 0 ? "bg-gradient-to-br from-blue-500 to-cyan-400" :
+                                                index % 3 === 1 ? "bg-gradient-to-br from-purple-500 to-pink-400" :
+                                                "bg-gradient-to-br from-orange-500 to-amber-400"
+                                            )}>
+                                                <GraduationCap className="h-12 w-12 text-white opacity-80" />
+                                            </div>
+                                            
+                                            <CardContent className="flex-1 p-6">
+                                                <div className="flex flex-col h-full justify-between gap-4">
+                                                    <div>
+                                                        <div className="flex justify-between items-start mb-2">
+                                                            <span className="text-xs font-semibold px-2 py-1 rounded bg-secondary text-foreground/80">
+                                                                {course.level}
+                                                            </span>
+                                                            <Button variant="ghost" size="icon" className="h-8 w-8 text-muted-foreground hover:text-primary">
+                                                                <Star className="h-4 w-4" />
+                                                            </Button>
+                                                        </div>
+                                                        <h3 className="text-xl font-bold mb-2 group-hover:text-primary transition-colors">{course.title}</h3>
+                                                        <p className="text-sm text-muted-foreground line-clamp-2">{course.description}</p>
+                                                    </div>
+                                                    
+                                                    <div className="space-y-2">
+                                                        <div className="flex justify-between text-sm">
+                                                            <span className="text-muted-foreground">{course.progress}% Completed</span>
+                                                            <span className="text-muted-foreground">{course.completedModules}/{course.total_modules} Modules</span>
+                                                        </div>
+                                                        <Progress value={course.progress || 0} className="h-2" />
+                                                    </div>
+                                                    
+                                                    <div className="flex justify-end pt-2">
+                                                        <Button asChild size="sm" className="gap-2">
+                                                          <Link to={`/courses/${course.id}`}>
+                                                            {continueText} <ArrowRight className="h-4 w-4" />
+                                                          </Link>
+                                                        </Button>
+                                                    </div>
+                                                </div>
+                                            </CardContent>
+                                        </div>
+                                    </Card>
+                                </motion.div>
+                            ))}
+                        </div>
+                    )}
+                </section>
+            </div>
+
+            {/* Right Column - 4 cols */}
+            <div className="lg:col-span-4 space-y-8">
+                 {/* Daily Quote Card */}
+                 <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.5 }}
+                 >
+                    <Card className="bg-gradient-to-br from-primary/5 to-secondary/5 border-primary/20">
+                        <CardHeader className="pb-2">
+                            <div className="flex items-center justify-between">
+                                <CardTitle className="text-lg flex items-center gap-2">
+                                    <Sparkles className="h-5 w-5 text-amber-500" />
+                                    Daily Wisdom
+                                </CardTitle>
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => loadDailyQuote(true)}
+                                  disabled={isQuoteLoading}
+                                  className="h-8 w-8 p-0 hover:bg-transparent hover:text-primary"
+                                >
+                                  <RefreshCw className={cn("h-4 w-4", isQuoteLoading && "animate-spin")} />
+                                </Button>
+                            </div>
+                        </CardHeader>
+                        <CardContent>
+                            <div className="relative">
+                                <span className="absolute -top-2 -left-2 text-4xl text-primary/20 font-serif">"</span>
+                                {isQuoteLoading ? (
+                                  <div className="flex items-center gap-2 text-sm text-muted-foreground py-4">
+                                    <Loader2 className="h-4 w-4 animate-spin" />
+                                    <span>Consulting the AI...</span>
+                                  </div>
+                                ) : (
+                                  <p className="text-md font-medium text-foreground italic leading-relaxed px-2 py-1">
+                                    {dailyQuote}
+                                  </p>
+                                )}
+                                <span className="absolute -bottom-4 -right-1 text-4xl text-primary/20 font-serif">"</span>
+                            </div>
+                        </CardContent>
+                    </Card>
+                 </motion.div>
+
+                 {/* Quick Actions Grid */}
+                 <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.6 }}
+                 >
+                    <h3 className="font-semibold mb-4 flex items-center gap-2">
+                        <Zap className="h-4 w-4 text-primary" />
+                        {quickActionsTitle}
+                    </h3>
+                    <div className="grid grid-cols-2 gap-3">
+                        {quickActions.map((action) => (
+                            <Link key={action.label} to={action.path}>
+                                <Card className="hover:bg-accent/5 transition-colors border-dashed hover:border-solid cursor-pointer h-full">
+                                    <CardContent className="p-4 flex flex-col items-center justify-center text-center gap-2 h-full">
+                                        <div className={cn("p-2 rounded-full bg-background shadow-sm", action.color)}>
+                                            <action.icon className="h-5 w-5" />
+                                        </div>
+                                        <span className="text-sm font-medium"><TranslatedText text={action.label} /></span>
+                                    </CardContent>
+                                </Card>
+                            </Link>
+                        ))}
+                    </div>
+                 </motion.div>
+
+                 {/* Focus/Time Widget */}
+                 <motion.div
+                    initial={{ opacity: 0, y: 20 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.7 }}
+                 >
+                    <Card className="overflow-hidden relative">
+                         <div className="absolute inset-0 bg-gradient-to-r from-violet-500/10 to-fuchsia-500/10" />
+                         <CardContent className="p-6 relative">
+                            <div className="flex items-center gap-4 mb-4">
+                                <div className="p-3 bg-primary/10 rounded-full">
+                                    <Brain className="h-6 w-6 text-primary" />
+                                </div>
+                                <div>
+                                    <h4 className="font-semibold">Focus Mode</h4>
+                                    <p className="text-xs text-muted-foreground">Ready to deep work?</p>
+                                </div>
+                            </div>
+                            <Button className="w-full bg-primary/90 hover:bg-primary" asChild>
+                                <Link to="/focus">
+                                    Enter Focus Room
+                                </Link>
+                            </Button>
+                         </CardContent>
+                    </Card>
+                 </motion.div>
+            </div>
         </div>
       </div>
     </div>

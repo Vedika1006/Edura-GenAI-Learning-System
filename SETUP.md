@@ -31,7 +31,7 @@ VITE_SUPABASE_ANON_KEY=your-supabase-anon-key
 
 # Gemini AI
 VITE_GEMINI_API_KEY=your-gemini-api-key
-VITE_GEMINI_MODEL=gemini-2.5-flash
+VITE_GEMINI_MODEL=gemini-3-flash-preview
 
 # Translation (RapidAPI Deep Translate)
 VITE_RAPIDAPI_KEY=your-rapidapi-key

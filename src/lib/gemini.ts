@@ -1,7 +1,7 @@
 import { GoogleGenAI } from '@google/genai';
 
 const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
-const modelName = import.meta.env.VITE_GEMINI_MODEL || 'gemini-2.5-flash';
+const modelName = import.meta.env.VITE_GEMINI_MODEL || 'gemini-3-flash-preview';
 
 if (!apiKey) {
   console.warn('Gemini API key not configured. Please set VITE_GEMINI_API_KEY in your .env file');

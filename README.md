@@ -387,7 +387,7 @@ Public routes:
     ### Google Gemini AI Configuration
 
     VITE_GEMINI_API_KEY=your-gemini-api-key
-    VITE_GEMINI_MODEL=gemini-model
+    VITE_GEMINI_MODEL=gemini-3-flash-preview
 
     ### RapidAPI Configuration (for Translation Service)
 
