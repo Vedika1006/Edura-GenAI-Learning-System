@@ -1,3 +1,22 @@
+// EMBEDDING GENERATION (Gemini API)
+/**
+ * Generate embedding vector for a given text using Gemini embedding API.
+ * Model: embedding-001 (or latest)
+ */
+export async function generateEmbedding(text: string): Promise<number[]> {
+  ensureApiReady();
+  // Use Gemini's embedding endpoint (adjust as per SDK)
+  // This is a placeholder; replace with actual Gemini embedding API call if SDK updates
+  if (typeof ai.models.embedContent !== 'function') {
+    throw new Error('Gemini embedding API not available in SDK. Please update @google/genai.');
+  }
+  const response = await ai.models.embedContent({
+    model: 'models/embedding-001',
+    content: text,
+  });
+  if (!response || !response.embedding) throw new Error('No embedding returned from Gemini.');
+  return response.embedding;
+}
 import { GoogleGenAI } from '@google/genai';
 
 const apiKey = import.meta.env.VITE_GEMINI_API_KEY;
