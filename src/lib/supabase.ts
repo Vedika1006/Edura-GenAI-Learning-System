@@ -9,17 +9,15 @@ if (!supabaseUrl || !supabaseAnonKey) {
 }
 
 // Create Supabase client with proper configuration
+// Note: do not hardcode `global.headers.Authorization` here — supabase-js
+// already manages that header per-request (anon key when logged out, the
+// user's JWT once they have a session). Pinning it to the anon key breaks
+// RLS for every authenticated request, since auth.uid() is always NULL.
 export const supabase = createClient(supabaseUrl, supabaseAnonKey, {
   auth: {
     persistSession: true,
     autoRefreshToken: true,
     detectSessionInUrl: true,
-  },
-  global: {
-    headers: {
-      'apikey': supabaseAnonKey,
-      'Authorization': `Bearer ${supabaseAnonKey}`,
-    },
   },
 });
 
